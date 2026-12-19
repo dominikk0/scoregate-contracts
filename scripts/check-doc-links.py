@@ -28,7 +28,7 @@ INLINE_LINK = re.compile(
     r"\[[^\]]*\]\(\s*(?:<([^>]*)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+[\"'][^)]*[\"'])?\s*\)"
 )
 # [label]: target
-REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", re.MULTILINE)
+REFERENCE_LINK = re.compile(r"^[ \t]{0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", re.MULTILINE)
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 BACKTICKS = re.compile(r"`+")
 
@@ -82,7 +82,8 @@ def targets(text):
         for match in INLINE_LINK.finditer(line):
             yield line_no, match.group(1) or match.group(2)
     for match in REFERENCE_LINK.finditer(text):
-        yield text.count("\n", 0, match.start()) + 1, match.group(1) or match.group(2)
+        label_start = match.start() + len(match.group(0)) - len(match.group(0).lstrip(" \t"))
+        yield text.count("\n", 0, label_start) + 1, match.group(1) or match.group(2)
 
 
 def check(path):
