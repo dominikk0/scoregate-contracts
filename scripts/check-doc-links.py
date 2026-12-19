@@ -30,7 +30,7 @@ INLINE_LINK = re.compile(
 # [label]: target
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))", re.MULTILINE)
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-INLINE_CODE = re.compile(r"`+[^`\n]*`+")
+BACKTICKS = re.compile(r"`+")
 
 
 def markdown_files(args):
@@ -47,10 +47,33 @@ def markdown_files(args):
 
 
 def strip_code(text):
-    """Blank out inline code and lines marked `link-check: ignore`, keeping line numbers."""
+    """Blank out inline code and lines marked `link-check: ignore`, keeping line numbers.
+
+    Backtick delimiters are tracked across lines so a code span that wraps onto a following
+    line is masked too. Masked characters are replaced with spaces (newlines are kept) so
+    source positions and line numbers stay accurate.
+    """
+    chars = list(text)
+    open_len = 0
+    for match in BACKTICKS.finditer(text):
+        run = len(match.group(0))
+        if open_len == 0:
+            open_len = run
+        elif run == open_len:
+            open_len = 0
+        else:
+            continue
+        for i in range(match.start(), match.end()):
+            chars[i] = " "
+    # Mask any unclosed trailing code span as well.
+    if open_len:
+        for i in range(len(chars)):
+            if chars[i] == "`":
+                chars[i] = " "
+    masked = "".join(chars)
     return "\n".join(
-        "" if "link-check: ignore" in line else INLINE_CODE.sub("", line)
-        for line in text.splitlines()
+        "" if "link-check: ignore" in line else line
+        for line in masked.splitlines()
     )
 
 
